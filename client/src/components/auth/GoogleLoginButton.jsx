@@ -86,9 +86,15 @@ const GoogleLoginButton = ({
   });
 
   const handleClick = () => {
-    if (!googleClientId || googleClientId.trim() === '' || googleClientId.includes('your-google-client-id')) {
+    if (
+      !googleClientId ||
+      googleClientId.trim() === '' ||
+      googleClientId.includes('your_google_client_id') ||
+      googleClientId.includes('your-google-client-id') ||
+      googleClientId.includes('dummy-google-client-id')
+    ) {
       showWarning(
-        'Please add your VITE_GOOGLE_CLIENT_ID in client/.env from Google Cloud Console to activate Google OAuth.',
+        'Google Sign-In is not configured. Please set VITE_GOOGLE_CLIENT_ID in your environment configuration.',
         6000
       );
       return;

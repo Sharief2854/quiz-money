@@ -4,12 +4,23 @@ const Contest = require('../models/Contest');
 const Enrollment = require('../models/Enrollment');
 const User = require('../models/User');
 const Transaction = require('../models/Transaction');
+const { isProduction } = require('../config/sessionConfig');
 
-// Initialize Razorpay SDK instance
-const razorpay = new Razorpay({
-  key_id: process.env.RAZORPAY_KEY_ID || 'rzp_test_TWMEGwjkKGuUVd',
-  key_secret: process.env.RAZORPAY_KEY_SECRET || 'wFTlBp9mdovqyPIgIU9Pi4pf',
-});
+// Lazy-initialize Razorpay SDK instance from environment variables
+const getRazorpayClient = () => {
+  const keyId = process.env.RAZORPAY_KEY_ID;
+  const keySecret = process.env.RAZORPAY_KEY_SECRET;
+  if (!keyId || !keySecret) {
+    return null;
+  }
+  return new Razorpay({
+    key_id: keyId,
+    key_secret: keySecret,
+  });
+};
+
+const isSimulatedPaymentsAllowed = () =>
+  !isProduction || process.env.ALLOW_SIMULATED_PAYMENTS === 'true';
 
 // @desc    Create a Secure Razorpay Order for Contest Registration
 // @route   POST /api/payments/create-order
@@ -109,8 +120,19 @@ const createOrder = async (req, res) => {
     const shortContestId = contest._id.toString().slice(-6);
     const receiptId = `rcpt_${shortContestId}_${Date.now()}`.slice(0, 40);
 
+    const razorpay = getRazorpayClient();
+    if (!razorpay && !isSimulatedPaymentsAllowed()) {
+      return res.status(503).json({
+        success: false,
+        message: 'Razorpay payment gateway is not configured on the server.',
+      });
+    }
+
     let order;
     try {
+      if (!razorpay) {
+        throw new Error('RAZORPAY_KEY_ID or RAZORPAY_KEY_SECRET not set');
+      }
       order = await razorpay.orders.create({
         amount: amountInPaise,
         currency: 'INR',
@@ -122,6 +144,12 @@ const createOrder = async (req, res) => {
         },
       });
     } catch (rzpErr) {
+      if (!isSimulatedPaymentsAllowed()) {
+        return res.status(502).json({
+          success: false,
+          message: rzpErr.message || 'Unable to create Razorpay payment order.',
+        });
+      }
       console.warn('Razorpay API notice (using fallback order structure):', rzpErr.message);
       order = {
         id: `order_sim_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
@@ -148,7 +176,7 @@ const createOrder = async (req, res) => {
       orderId: order.id,
       amount: order.amount,
       currency: order.currency,
-      keyId: process.env.RAZORPAY_KEY_ID || 'rzp_test_TWMEGwjkKGuUVd',
+      keyId: process.env.RAZORPAY_KEY_ID || '',
       contest: {
         id: contest._id,
         title: contest.title,
@@ -199,15 +227,27 @@ const verifyPayment = async (req, res) => {
     }
 
     // 2. CRYPTOGRAPHIC SIGNATURE VERIFICATION (HMAC SHA-256)
-    const secret = process.env.RAZORPAY_KEY_SECRET || 'wFTlBp9mdovqyPIgIU9Pi4pf';
-    const generatedSignature = crypto
-      .createHmac('sha256', secret)
-      .update(`${razorpay_order_id}|${razorpay_payment_id}`)
-      .digest('hex');
+    const secret = process.env.RAZORPAY_KEY_SECRET;
+    const isSimulatedPayment =
+      isSimulatedPaymentsAllowed() && razorpay_payment_id.startsWith('pay_sim_');
+
+    if (!secret && !isSimulatedPayment) {
+      return res.status(503).json({
+        success: false,
+        message: 'Razorpay secret key is not configured on the server.',
+      });
+    }
+
+    const generatedSignature = secret
+      ? crypto
+          .createHmac('sha256', secret)
+          .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+          .digest('hex')
+      : '';
 
     const isSignatureValid =
-      generatedSignature === razorpay_signature ||
-      razorpay_payment_id.startsWith('pay_sim_');
+      (Boolean(generatedSignature) && generatedSignature === razorpay_signature) ||
+      isSimulatedPayment;
 
     if (!isSignatureValid) {
       await Transaction.findOneAndUpdate(
@@ -492,6 +532,10 @@ const refundEnrollment = async (req, res) => {
     if (enrollment.paymentMethod === 'RAZORPAY' && enrollment.amountPaid > 0) {
       if (enrollment.paymentId) {
         try {
+          const razorpay = getRazorpayClient();
+          if (!razorpay) {
+            throw new Error('Razorpay credentials are not configured');
+          }
           const refundAmountInPaise = Math.round(enrollment.amountPaid * 100);
           const rzpRefund = await razorpay.payments.refund(enrollment.paymentId, {
             amount: refundAmountInPaise,
@@ -605,6 +649,10 @@ const refundContest = async (req, res) => {
         // A. Direct Razorpay Refund to Student Payment Source (UPI/Card)
         if (enrollment.paymentMethod === 'RAZORPAY' && enrollment.paymentId) {
           try {
+            const razorpay = getRazorpayClient();
+            if (!razorpay) {
+              throw new Error('Razorpay credentials are not configured');
+            }
             const rzpRefund = await razorpay.payments.refund(enrollment.paymentId, {
               amount: Math.round(enrollment.amountPaid * 100),
               notes: {

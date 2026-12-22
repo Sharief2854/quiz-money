@@ -1,7 +1,15 @@
 import axios from 'axios';
 
+const resolveApiBaseUrl = () => {
+  const configuredUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+  if (!configuredUrl) {
+    return '/api';
+  }
+  return configuredUrl.endsWith('/api') ? configuredUrl : `${configuredUrl}/api`;
+};
+
 const API = axios.create({
-  baseURL: '/api',
+  baseURL: resolveApiBaseUrl(),
   withCredentials: true, // Crucial for sending & receiving session cookies
   headers: {
     'Content-Type': 'application/json',

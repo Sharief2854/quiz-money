@@ -1,4 +1,5 @@
 const User = require('../models/User');
+const { getClearCookieOptions } = require('../config/sessionConfig');
 
 // Middleware to check if user is authenticated via session and has the active session
 const protect = async (req, res, next) => {
@@ -7,7 +8,7 @@ const protect = async (req, res, next) => {
       const user = await User.findById(req.session.user.id).select('activeSessionId role name email');
       if (!user) {
         req.session.destroy();
-        res.clearCookie('connect.sid', { path: '/' });
+        res.clearCookie('connect.sid', getClearCookieOptions());
         return res.status(401).json({
           success: false,
           sessionRevoked: true,
@@ -18,7 +19,7 @@ const protect = async (req, res, next) => {
       // Enforce single active session: check if session was superseded by another login
       if (user.activeSessionId && user.activeSessionId !== req.sessionID) {
         req.session.destroy();
-        res.clearCookie('connect.sid', { path: '/' });
+        res.clearCookie('connect.sid', getClearCookieOptions());
         return res.status(401).json({
           success: false,
           sessionRevoked: true,

@@ -68,6 +68,10 @@ const createAdmin = async (req, res) => {
 
     // Optional: Send welcome credentials email via Brevo
     try {
+      const clientBaseUrl = (process.env.CLIENT_URL || 'http://localhost:5173')
+        .split(',')[0]
+        .trim()
+        .replace(/\/+$/, '');
       const emailSubject = 'Your SkillArena Host Administrator Account is Ready';
       const emailHtml = `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #0f172a; color: #f8fafc; border-radius: 12px; border: 1px solid #334155;">
@@ -78,7 +82,7 @@ const createAdmin = async (req, res) => {
             <p style="margin: 4px 0; font-size: 13px; color: #94a3b8;"><strong>Email:</strong> <span style="color: #ffffff;">${cleanEmail}</span></p>
             <p style="margin: 4px 0; font-size: 13px; color: #94a3b8;"><strong>Initial Password:</strong> <span style="color: #fcd34d; font-family: monospace;">${password}</span></p>
           </div>
-          <p style="color: #94a3b8; font-size: 12px;">You can now log in at <a href="http://localhost:5173/login" style="color: #818cf8;">SkillArena Login Portal</a> to begin hosting contests and grading student submissions.</p>
+          <p style="color: #94a3b8; font-size: 12px;">You can now log in at <a href="${clientBaseUrl}/login" style="color: #818cf8;">SkillArena Login Portal</a> to begin hosting contests and grading student submissions.</p>
         </div>
       `;
       sendNotificationEmail(cleanEmail, emailSubject, emailHtml).catch((err) =>

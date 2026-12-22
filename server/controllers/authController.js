@@ -2,6 +2,7 @@ const { OAuth2Client } = require('google-auth-library');
 const axios = require('axios');
 const User = require('../models/User');
 const Otp = require('../models/Otp');
+const { getClearCookieOptions } = require('../config/sessionConfig');
 const { sendOtpEmail } = require('../utils/emailService');
 const {
   isSessionActive,
@@ -503,7 +504,7 @@ const getMe = async (req, res) => {
     // Enforce single session
     if (user.activeSessionId && user.activeSessionId !== req.sessionID) {
       req.session.destroy();
-      res.clearCookie('connect.sid', { path: '/' });
+      res.clearCookie('connect.sid', getClearCookieOptions());
       return res.status(401).json({
         success: false,
         sessionRevoked: true,
@@ -548,14 +549,14 @@ const logout = async (req, res) => {
             message: 'Could not log out, please try again',
           });
         }
-        res.clearCookie('connect.sid', { path: '/' });
+        res.clearCookie('connect.sid', getClearCookieOptions());
         return res.status(200).json({
           success: true,
           message: 'Logged out successfully',
         });
       });
     } else {
-      res.clearCookie('connect.sid', { path: '/' });
+      res.clearCookie('connect.sid', getClearCookieOptions());
       return res.status(200).json({
         success: true,
         message: 'Logged out successfully',

@@ -1,16 +1,32 @@
-# React + Vite
+# SkillArena Frontend (React + Vite)
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Frontend single-page application for the SkillArena Student Task & Competition Platform, configured for deployment on **Vercel**.
 
-Currently, two official plugins are available:
+## Scripts
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```bash
+npm install      # Install dependencies (requires Node.js >= 20.19.0)
+npm run dev      # Start Vite dev server on http://localhost:5173 (proxies /api -> localhost:5000)
+npm run build    # Build production bundle to dist/
+npm run lint     # Run oxlint
+npm run preview  # Preview production build locally
+```
 
-## React Compiler
+## Environment Variables
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Copy `.env.example` to `.env` for local configuration:
 
-## Expanding the Oxlint configuration
+| Variable | Description |
+| :--- | :--- |
+| `VITE_API_URL` | Backend base URL in production (e.g. `https://your-render-service.onrender.com`). Leave empty locally to use Vite's `/api` proxy. |
+| `VITE_GOOGLE_CLIENT_ID` | Google OAuth Client ID for `@react-oauth/google`. |
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## Vercel Deployment Settings
+
+- **Root Directory**: `client`
+- **Framework Preset**: `Vite`
+- **Build Command**: `npm run build`
+- **Output Directory**: `dist`
+- **Routing**: Client-side routes are handled by [`vercel.json`](./vercel.json).
+
+See the root [README.md](../README.md) for the full Render + Vercel deployment walkthrough.
